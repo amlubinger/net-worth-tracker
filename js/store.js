@@ -130,6 +130,17 @@ export function setBalances(date, balances) {
   }
   save();
 }
+// Removes every account's entry on a date. Returns how many were removed.
+export function deleteDate(date) {
+  let n = 0;
+  for (const id of Object.keys(state.entries)) {
+    if (state.entries[id] && date in state.entries[id]) { delete state.entries[id][date]; n++; }
+  }
+  save();
+  return n;
+}
+export const entriesOnDate = (date) => Object.keys(state.entries).filter((id) => state.entries[id]?.[date] != null && getAccount(id)).length;
+
 export function deleteEntry(accountId, date) {
   if (state.entries[accountId]) delete state.entries[accountId][date];
   save();

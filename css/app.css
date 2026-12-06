@@ -279,3 +279,7 @@ dialog h2 { font-size: 19px; margin-bottom: 14px; }
 @media (forced-colors: active) {
   .chart .line { stroke: CanvasText !important; }
 }
+
+.recent-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.chip.on { background: var(--accent); color: #fff; }
+.delete-date { margin-top: 10px; }

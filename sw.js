@@ -1,6 +1,6 @@
 // Offline support: serve the app shell from cache, refresh it in the background.
 // Bump VERSION whenever you deploy changes so phones pick them up.
-const VERSION = 'nwt-1.0.0';
+const VERSION = 'nwt-1.0.1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/store.js', 'js/util.js', 'js/analytics.js', 'js/charts.js',

@@ -182,16 +182,40 @@ function updateView() {
     }
     if (!accts.length) rows.append(el('p', { class: 'muted pad' }, 'No active accounts. Add one in Settings.'));
   };
-  dateInput.addEventListener('change', () => { date = dateInput.value || store.today(); fillRows(); });
-  fillRows();
+  // Delete-this-date button, shown only when the selected date already has entries.
+  const deleteBox = el('div', { class: 'delete-date' });
+  const fillDelete = () => {
+    const n = store.entriesOnDate(date);
+    deleteBox.replaceChildren();
+    if (!n) return;
+    deleteBox.append(el('button', { type: 'button', class: 'btn danger block', onclick: () => {
+      if (!confirm(`Delete all ${n} balance${n > 1 ? 's' : ''} entered for ${fmtDate(date)}? This can't be undone.`)) return;
+      store.deleteDate(date);
+      toast(`Deleted entries for ${fmtDate(date)}`);
+    } }, `Delete entries for ${fmtDate(date)}`));
+  };
+  // Recent dates as quick picks, so a mistaken date is easy to find.
+  const recent = el('div', { class: 'recent-dates' });
+  const fillRecent = () => {
+    const dates = store.allDates().slice(-6).reverse();
+    recent.replaceChildren();
+    if (!dates.length) return;
+    recent.append(el('span', { class: 'muted small' }, 'Recent:'), ...dates.map((d) =>
+      el('button', { type: 'button', class: `chip${d === date ? ' on' : ''}`, onclick: () => { dateInput.value = d; dateInput.dispatchEvent(new Event('change')); } }, fmtDate(d, { year: false }))));
+  };
+  const refresh = () => { fillRows(); fillDelete(); fillRecent(); };
+  dateInput.addEventListener('change', () => { date = dateInput.value || store.today(); refresh(); });
+  refresh();
 
   const status = el('p', { class: 'form-status', role: 'status' });
   form.append(
     card(el('label', { class: 'date-row' }, el('span', {}, 'Date'), dateInput),
+      recent,
       el('p', { class: 'hint' }, 'Leave a field blank to keep its last balance. Saving a date that already has entries replaces them.')),
     rows,
     status,
-    el('button', { type: 'submit', class: 'btn primary block' }, 'Save balances'));
+    el('button', { type: 'submit', class: 'btn primary block' }, 'Save balances'),
+    deleteBox);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const balances = {};
