@@ -81,7 +81,7 @@ main { padding: 4px 14px calc(var(--safe-b) + 92px); max-width: 720px; margin: 0
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px 6px calc(var(--safe-b) + 4px);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   backdrop-filter: saturate(180%) blur(16px);
@@ -146,6 +146,9 @@ main { padding: 4px 14px calc(var(--safe-b) + 92px); max-width: 720px; margin: 0
 .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .line.thin, .spark .line { stroke-width: 1.5; fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .chart .area { opacity: 0.10; }
+.chart .stack { stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.9; }
+.chart .total-line { stroke: var(--ink); stroke-width: 2; }
+.tip-total { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--grid); }
 .chart .dot { stroke: var(--surface); stroke-width: 2; }
 .chart .cross line { stroke: var(--ink-2); stroke-width: 1; }
 .chart .bar.pos { fill: var(--pos); }
@@ -283,3 +286,26 @@ dialog h2 { font-size: 19px; margin-bottom: 14px; }
 .recent-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .chip.on { background: var(--accent); color: #fff; }
 .delete-date { margin-top: 10px; }
+
+/* data table */
+.table-scroll { overflow-x: auto; margin: 0 -16px; padding: 0 16px; -webkit-overflow-scrolling: touch; }
+.data-table { border-collapse: separate; border-spacing: 0; font-size: 14px; min-width: 100%; }
+.data-table th { text-align: left; color: var(--ink-2); font-weight: 500; font-size: 12.5px; padding: 6px 10px 8px; white-space: nowrap; border-bottom: 1px solid var(--axis); }
+.data-table td { padding: 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.data-table .carried { color: var(--ink-2); opacity: .6; }
+.data-table .strong { font-weight: 600; }
+.data-table .sticky { position: sticky; left: -16px; background: var(--surface); z-index: 1; padding-left: 0; box-shadow: 1px 0 0 var(--grid); }
+.data-table tbody tr { cursor: pointer; }
+.data-table tbody tr:active td { background: var(--wash); }
+.data-table .act { padding: 4px 0 4px 6px; text-align: right; position: relative; }
+.row-btn { border: 0; background: var(--wash); color: var(--accent); width: 32px; height: 32px; border-radius: 8px; margin-left: 4px; cursor: pointer; font-size: 14px; }
+.row-btn.danger { color: var(--down); }
+.sr { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.field.row { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink); margin-bottom: 8px; }
+.field.row > span:first-child { display: flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog.sheet { max-height: 85vh; overflow-y: auto; }
+.chart-note { margin: 6px 0 0; font-size: 13px; }
+.tabbar a { font-size: 10.5px; }
+.field.row .money-input { width: 150px; }
+.field.row > span:first-child { flex: 1; }

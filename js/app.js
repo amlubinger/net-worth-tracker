@@ -1,8 +1,8 @@
 import * as store from './store.js';
 import { ACCOUNT_TYPES, GROUPS, isLiability } from './store.js';
-import { el, money, signedMoney, pct, compact, parseMoney, fmtDate, RANGES, RANGE_NAMES, resolveRange, daysBetween } from './util.js';
+import { el, money, signedMoney, pct, compact, parseMoney, fmtDate, RANGES, RANGE_NAMES, resolveRange, daysBetween, toDay } from './util.js';
 import { totalSeries, accountSeries, rangeDates, change, monthlyChanges, buildInsights } from './analytics.js';
-import { lineChart, changeBars, sparkline, segmentedBar, seriesColor } from './charts.js';
+import { lineChart, stackedChart, changeBars, sparkline, segmentedBar, seriesColor } from './charts.js';
 
 const main = document.getElementById('main');
 const titleEl = document.getElementById('title');
@@ -15,6 +15,7 @@ const routes = {
   '': overview,
   update: updateView,
   insights: insightsView,
+  table: tableView,
   settings: settingsView,
   account: accountView,
 };
@@ -89,23 +90,44 @@ function overview() {
     delta(ch, range.key),
   ));
 
-  // Chart card with Total / By account toggle
-  const mode = s.chartMode;
+  // Chart card: Combined (stacked) / Total / Compare
+  const mode = ['stacked', 'total', 'compare'].includes(s.overviewChart) ? s.overviewChart : 'stacked';
   const modeSeg = el('div', { class: 'segmented small' },
-    ...[['total', 'Total'], ['accounts', 'By account']].map(([k, l]) =>
-      el('button', { class: mode === k ? 'on' : '', 'aria-pressed': String(mode === k), onclick: () => store.setSettings({ chartMode: k }) }, l)));
-  const head = el('div', { class: 'card-head' }, el('h2', {}, mode === 'total' ? 'Net worth over time' : 'Accounts over time'), modeSeg);
-  const chartCard = card(head);
+    ...[['stacked', 'Combined'], ['total', 'Total'], ['compare', 'Compare']].map(([k, l]) =>
+      el('button', { class: mode === k ? 'on' : '', 'aria-pressed': String(mode === k), onclick: () => store.setSettings({ overviewChart: k }) }, l)));
+  const titles = { stacked: 'All accounts', total: 'Net worth', compare: 'Accounts compared' };
+  const chartCard = card(el('div', { class: 'card-head' }, el('h2', {}, titles[mode]), modeSeg));
+  const subSeg = (key, opts) => el('div', { class: 'sub-controls' }, el('div', { class: 'segmented small' },
+    ...opts.map(([k, l]) => el('button', { class: s[key] === k ? 'on' : '', 'aria-pressed': String(s[key] === k), onclick: () => store.setSettings({ [key]: k }) }, l))));
+  const dates = rangeDates(range.from, range.to);
+  const accts = store.getAccounts().filter((a) => store.accountHistory(a.id).length);
   if (mode === 'total') {
     chartCard.append(lineChart({ series: [{ id: 'nw', name: 'Net worth', color: 'var(--s1)', points: series }], area: true, tipFormat: (v) => money(v) }));
+  } else if (mode === 'stacked') {
+    const share = s.stackMode === 'share';
+    chartCard.append(subSeg('stackMode', [['value', '$'], ['share', '% of total']]));
+    const shown = accts.filter((a) => !share || !isLiability(a));
+    const layers = shown.map((a) => ({ id: a.id, name: a.name, color: seriesColor(a.colorSlot), negative: isLiability(a), values: dates.map((d) => store.signedValueAt(a, d) || 0) }));
+    let total = dates.map((d) => store.netWorthAt(d) ?? 0);
+    if (share) {
+      const sums = dates.map((_, i) => layers.reduce((acc, L) => acc + Math.max(0, L.values[i]), 0));
+      layers.forEach((L) => { L.values = L.values.map((v, i) => (sums[i] ? v / sums[i] : 0)); });
+      total = null;
+    }
+    const fmtShare = (v) => `${Math.round(v * 100)}%`;
+    chartCard.append(stackedChart({
+      ts: dates.map(toDay), layers, total,
+      yFormat: share ? fmtShare : compact,
+      fixedDomain: share ? { lo: 0, hi: 1, ticks: [0, 0.25, 0.5, 0.75, 1] } : null,
+      tipFormat: share ? (v) => `${(v * 100).toFixed(1)}%` : (v) => money(Math.abs(v)) ,
+    }));
+    chartCard.append(el('p', { class: 'hint chart-note' }, share
+      ? 'Each account’s share of your total assets over time.'
+      : shown.some(isLiability) ? 'Accounts stacked on top of each other. Debts sit below zero; the dark line is net worth.' : 'Accounts stacked on top of each other. The top edge is your net worth.'));
+    chartCard.append(el('div', { class: 'legend' }, [...layers].reverse().map((x) => el('span', { class: 'legend-item' }, el('span', { class: 'swatch', style: { background: x.color } }), x.name))));
   } else {
     const compare = s.compareMode;
-    const cmpSeg = el('div', { class: 'segmented small' },
-      ...[['value', '$'], ['pct', '% change']].map(([k, l]) =>
-        el('button', { class: compare === k ? 'on' : '', 'aria-pressed': String(compare === k), onclick: () => store.setSettings({ compareMode: k }) }, l)));
-    chartCard.append(el('div', { class: 'sub-controls' }, cmpSeg));
-    const dates = rangeDates(range.from, range.to);
-    const accts = store.getAccounts().filter((a) => store.accountHistory(a.id).length);
+    chartCard.append(subSeg('compareMode', [['value', '$'], ['pct', '% change']]));
     const ser = accts.map((a) => {
       let points = accountSeries(a, range.from, range.to, dates);
       if (compare === 'pct' && points.length) {
@@ -122,7 +144,6 @@ function overview() {
 
   // Accounts list
   const list = el('div', { class: 'acct-list' });
-  const dates = rangeDates(range.from, range.to);
   const visible = store.getAccounts().filter((a) => !a.archived || store.valueAt(a.id, store.today()));
   for (const a of visible) {
     const pts = accountSeries(a, range.from, range.to, dates);
@@ -233,6 +254,81 @@ function updateView() {
   });
   main.append(form);
   setTimeout(() => inputs.values().next().value?.focus?.({ preventScroll: true }), 50);
+}
+
+// ---------- Table ----------
+function tableView() {
+  setTitle('Table');
+  actionEl.append(el('a', { class: 'icon-btn', href: '#/update', 'aria-label': 'Add entry' }, '+'));
+  if (!hasData()) { main.append(emptyState()); return; }
+  const range = resolveRange(store.getSettings());
+  main.append(rangeBar());
+  const entries = store.getState().entries;
+  const accts = store.getAccounts();
+  const dates = store.allDates().filter((d) => d >= range.from && d <= range.to).reverse();
+
+  const thead = el('thead', {}, el('tr', {},
+    el('th', { class: 'sticky' }, 'Date'),
+    ...accts.map((a) => el('th', { class: 'num' }, el('span', { class: 'swatch sm', style: { background: seriesColor(a.colorSlot) } }), a.name)),
+    el('th', { class: 'num' }, 'Net worth'),
+    el('th', { class: 'act' }, el('span', { class: 'sr' }, 'Actions'))));
+  const tbody = el('tbody');
+  for (const d of dates) {
+    const nw = store.netWorthAt(d);
+    tbody.append(el('tr', { onclick: (e) => { if (!e.target.closest('button')) dateDialog(d); } },
+      el('td', { class: 'sticky' }, fmtDate(d)),
+      ...accts.map((a) => {
+        const v = entries[a.id]?.[d];
+        if (v != null) return el('td', { class: 'num' }, (isLiability(a) ? '−' : '') + money(v));
+        const carried = store.valueAt(a.id, d);
+        return el('td', { class: 'num carried', title: 'No entry this day; last balance carried forward' }, carried == null ? '' : (isLiability(a) ? '−' : '') + money(carried));
+      }),
+      el('td', { class: 'num strong' }, money(nw)),
+      el('td', { class: 'act' },
+        el('button', { class: 'row-btn', 'aria-label': `Edit ${fmtDate(d)}`, onclick: () => dateDialog(d) }, '✎'),
+        el('button', { class: 'row-btn danger', 'aria-label': `Delete ${fmtDate(d)}`, onclick: () => {
+          if (confirm(`Delete all entries for ${fmtDate(d)}?`)) { store.deleteDate(d); toast(`Deleted ${fmtDate(d)}`); }
+        } }, '✕'))));
+  }
+  main.append(card(
+    el('div', { class: 'card-head' }, el('h2', {}, `${dates.length} entr${dates.length === 1 ? 'y' : 'ies'}`), el('span', { class: 'muted small' }, 'Tap a row to edit')),
+    dates.length ? el('div', { class: 'table-scroll' }, el('table', { class: 'data-table' }, thead, tbody))
+      : el('p', { class: 'muted pad' }, 'No entries in this range.'),
+    el('p', { class: 'hint' }, 'Gray values had no entry that day, so the previous balance carries forward.')));
+}
+
+function dateDialog(date) {
+  const entries = store.getState().entries;
+  const accts = store.getAccounts().filter((a) => !a.archived || entries[a.id]?.[date] != null);
+  const inputs = new Map();
+  const fields = accts.map((a) => {
+    const v = entries[a.id]?.[date];
+    const input = el('input', { type: 'text', inputmode: 'decimal', value: v != null ? String(v) : '', placeholder: 'no entry', 'aria-label': `${a.name} balance` });
+    inputs.set(a.id, input);
+    return el('label', { class: 'field row' },
+      el('span', {}, el('span', { class: 'swatch sm', style: { background: seriesColor(a.colorSlot) } }), a.name, isLiability(a) ? ' (owed)' : ''),
+      el('span', { class: 'money-input' }, el('span', { class: 'prefix' }, '$'), input));
+  });
+  fields.push(el('p', { class: 'hint' }, 'Clear a field to remove that account’s entry for this day.'));
+  openDialog(fmtDate(date), fields, [
+    { label: 'Delete day', cls: 'danger', fn: () => {
+      if (!confirm(`Delete all entries for ${fmtDate(date)}?`)) return false;
+      store.deleteDate(date); toast(`Deleted ${fmtDate(date)}`); return true;
+    } },
+    { label: 'Save', cls: 'primary', fn: () => {
+      const set = {}, clear = [];
+      for (const [id, input] of inputs) {
+        const v = parseMoney(input.value);
+        if (v === null) { if (entries[id]?.[date] != null) clear.push(id); continue; }
+        if (isNaN(v)) { input.focus(); return false; }
+        set[id] = v;
+      }
+      clear.forEach((id) => store.deleteEntry(id, date));
+      if (Object.keys(set).length) store.setBalances(date, set);
+      toast(`Saved ${fmtDate(date)}`);
+      return true;
+    } },
+  ]);
 }
 
 // ---------- Insights ----------

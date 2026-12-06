@@ -46,7 +46,7 @@ function freshState() {
     })),
     // entries[accountId][YYYY-MM-DD] = balance (liabilities stored as positive amount owed)
     entries: {},
-    settings: { range: '1Y', customFrom: null, customTo: null, chartMode: 'total', compareMode: 'value' },
+    settings: { range: '1Y', customFrom: null, customTo: null, overviewChart: 'stacked', stackMode: 'value', compareMode: 'value', tableShowAll: false },
   };
 }
 
